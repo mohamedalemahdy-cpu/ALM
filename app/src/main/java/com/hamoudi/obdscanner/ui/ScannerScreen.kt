@@ -43,6 +43,7 @@ private enum class AppRoute {
 
 @SuppressLint("MissingPermission")
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun ScannerScreen(
     btManager: Elm327BluetoothManager,
     onRequestPermissions: () -> Unit
@@ -175,14 +176,19 @@ fun ScannerScreen(
         triggerAutoConnect()
     }
 
+        val drawerState = rememberDrawerState(
+        initialValue = DrawerValue.Closed,
+        confirmStateChange = {
+            drawerOpen = (it == DrawerValue.Open)
+            true
+        }
+    )
+    LaunchedEffect(drawerOpen) {
+        if (drawerOpen) drawerState.open() else drawerState.close()
+    }
+
     ModalNavigationDrawer(
-        drawerState = rememberDrawerState(
-            initialValue = if (drawerOpen) DrawerValue.Open else DrawerValue.Closed,
-            confirmStateChange = {
-                drawerOpen = (it == DrawerValue.Open)
-                true
-            }
-        ),
+        drawerState = drawerState,
         gesturesEnabled = drawerOpen,
         drawerContent = {
             ModalDrawerSheet(

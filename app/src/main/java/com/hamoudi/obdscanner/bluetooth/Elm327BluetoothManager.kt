@@ -29,7 +29,11 @@ class Elm327BluetoothManager(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun getPairedDevices(): List<BluetoothDevice> {
         val adapter = getBluetoothAdapter() ?: return emptyList()
-        return if (adapter.isEnabled) adapter.bondedDevices?.toList() ?: emptyList() else emptyList()
+                return try {
+            if (adapter.isEnabled) adapter.bondedDevices?.toList() ?: emptyList() else emptyList()
+        } catch (_: SecurityException) {
+            emptyList()
+        }
     }
 
     @SuppressLint("MissingPermission")

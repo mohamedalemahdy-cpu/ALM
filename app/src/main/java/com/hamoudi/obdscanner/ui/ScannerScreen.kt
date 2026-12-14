@@ -408,7 +408,7 @@ fun ScannerScreen(
                                             Text(unitDisplayName(unit), color = textColor, fontSize = 16.sp)
                                             Checkbox(
                                                 checked = checked,
-                                                onClick = null
+                                                onCheckedChange = null
                                             )
                                         }
                                     }

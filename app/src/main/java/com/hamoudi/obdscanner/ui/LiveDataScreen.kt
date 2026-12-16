@@ -52,7 +52,7 @@ fun LiveDataScreen(
     var menuOpen by remember { mutableStateOf(false) }
 
     val availableSensors = remember(selectedUnits.toList()) {
-        LocalDiagnosticStore.liveSensors.filter { it.unitId in selectedUnits }
+        liveSensors.filter { it.unitId in selectedUnits }
     }
 
     val activeSensors = remember(availableSensors, selectedSensorIds.toList()) {
@@ -131,7 +131,7 @@ fun LiveDataScreen(
                                     Text(unit.nameEg, color = textColor, fontWeight = FontWeight.Bold)
                                     Text(unit.nameEn, color = textColor.copy(alpha = 0.7f), fontSize = 12.sp)
                                 }
-                                Checkbox(checked = checked, onClick = null)
+                                Checkbox(checked = checked, onCheckedChange = null)
                             }
                         }
                     }
@@ -184,7 +184,7 @@ fun LiveDataScreen(
                                     Text(sensor.englishName, color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text(sensor.arabicName, color = accentBlue, fontSize = 13.sp)
                                 }
-                                Checkbox(checked = checked, onClick = null)
+                                Checkbox(checked = checked, onCheckedChange = null)
                             }
                         }
                     }

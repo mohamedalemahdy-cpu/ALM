@@ -38,7 +38,8 @@ private enum class AppRoute {
     HISTORY,
     BRAND_PROTOCOLS,
     VEHICLE_PROFILE_EDIT,
-    BLUETOOTH_PAIR
+        BLUETOOTH_PAIR,
+    LIVE_DATA
 }
 
 @SuppressLint("MissingPermission")
@@ -358,6 +359,12 @@ fun ScannerScreen(
                                     iconTint = accentBlue,
                                     surfaceColor = surfaceColor,
                                     onClick = { fetchVehicleInfo() }
+                                )
+                                                                PureIconTile(
+                                    icon = Icons.Default.ShowChart,
+                                    iconTint = Color(0xFF10B981),
+                                    surfaceColor = surfaceColor,
+                                    onClick = { route = AppRoute.LIVE_DATA }
                                 )
                             }
                         }
@@ -749,6 +756,15 @@ fun ScannerScreen(
                             }
                         }
                     }
+                                        AppRoute.LIVE_DATA -> {
+                        LiveDataScreen(
+                            btManager = btManager,
+                            isConnected = btConnected,
+                            accentBlue = accentBlue,
+                            surfaceColor = surfaceColor,
+                            textColor = textColor
+                        )
+                    }
                 }
             }
         }
@@ -925,57 +941,5 @@ private fun DrawerActionRow(
     ) {
         Icon(icon, contentDescription = null)
         Text(title, fontSize = 15.sp)
-    }
-}
-// 1) في AppRoute أضف:
-// LIVE_DATA
-
-// 2) في الواجهة الرئيسية (AppRoute.HOME) أضف الأيقونة التالتة بدون نص (رسم بياني طالع ونازل):
-PureIconTile(
-    icon = Icons.Default.ShowChart,
-    iconTint = Color(0xFF10B981),
-    surfaceColor = surfaceColor,
-    onClick = { route = AppRoute.LIVE_DATA }
-)
-
-// 3) في when (route) أضف:
-AppRoute.LIVE_DATA -> {
-    LiveDataScreen(
-        btManager = btManager,
-        isConnected = btConnected,
-        accentBlue = accentBlue,
-        surfaceColor = surfaceColor,
-        textColor = textColor
-    )
-}
-
-// 4) في BtPlugLamp اجعل الوميض شغال باستمرار طول ما !connected:
-@Composable
-private fun BtPlugLamp(connected: Boolean, activeBlue: Color) {
-    var blinkState by remember { mutableStateOf(true) }
-    LaunchedEffect(connected) {
-        if (!connected) {
-            while (true) {
-                blinkState = !blinkState
-                kotlinx.coroutines.delay(400)
-            }
-        } else {
-            blinkState = true
-        }
-    }
-    val lit = if (connected) true else blinkState
-    val tint = if (lit) activeBlue else Color(0xFF18181B)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0A0A0A))
-            .border(1.dp, if (lit) activeBlue else Color(0xFF27272A), RoundedCornerShape(8.dp))
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-    ) {
-        Icon(Icons.Default.Power, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        Text("BT", color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }

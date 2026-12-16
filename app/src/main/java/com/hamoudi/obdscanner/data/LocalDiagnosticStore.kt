@@ -233,3 +233,50 @@ object LocalDiagnosticStore {
         }
     }
 }
+enum class LiveDisplayStyle(val titleAr: String) {
+    LINE_GRAPH("رسم بياني"),
+    CIRCULAR_GAUGE("مقياس دائري"),
+    DIGITAL_TABLE("قراءة رقمية")
+}
+
+data class LiveSensorSpec(
+    val id: String,
+    val unitId: String,
+    val pidCommand: String,
+    val englishName: String,
+    val arabicName: String,
+    val unitSymbol: String,
+    val minValue: Float,
+    val maxValue: Float,
+    val expectedReadingText: String,
+    val expectedVoltageText: String,
+    val sampleValue: Float,
+    val sampleVoltage: Float
+)
+
+// أضف هذه القائمة داخل object LocalDiagnosticStore:
+val liveSensors: List<LiveSensorSpec> = listOf(
+    // Engine ECU
+    LiveSensorSpec("eng_rpm", "engine", "010C", "Engine RPM", "عدد لفات الموتور", "RPM", 0f, 7000f, "700 - 950 RPM (سلانسيه)", "0.5V - 4.5V (إشارة نبضات)", 840f, 2.40f),
+    LiveSensorSpec("eng_ect", "engine", "0105", "Coolant Temperature", "حرارة مياه الموتور", "°C", -20f, 130f, "85°C - 98°C (حرارة تشغيل)", "0.6V - 2.2V (حساس حرارة)", 90f, 1.15f),
+    LiveSensorSpec("eng_maf", "engine", "0110", "Mass Air Flow (MAF)", "حساس كمية الهوا", "g/s", 0f, 150f, "2.5 - 5.5 g/s (سلانسيه)", "0.9V - 1.4V عند السلانسيه", 3.8f, 1.12f),
+    LiveSensorSpec("eng_tps", "engine", "0111", "Throttle Position", "حساس بوابة الخانق", "%", 0f, 100f, "2% - 12% (مقفولة / سلانسيه)", "0.4V - 0.9V مقفول | 4.2V+ كامل", 6f, 0.65f),
+
+    // Transmission TCU
+    LiveSensorSpec("tcu_tft", "transmission", "221940", "Transmission Fluid Temp", "حرارة زيت الفتيس", "°C", 0f, 140f, "75°C - 95°C تشغيل طبيعي", "0.8V - 3.0V حسب الحرارة", 82f, 1.45f),
+    LiveSensorSpec("tcu_spd", "transmission", "010D", "Output / Vehicle Speed", "سرعة الخرج / العربية", "km/h", 0f, 240f, "0 km/h ثابت | مطابق للعداد", "0V - 5V موجة مربعة", 0f, 0.05f),
+
+    // ABS (4 Wheels)
+    LiveSensorSpec("abs_fl", "abs", "220101", "Front Left Wheel Speed", "حساس عجلة أمامي شمال", "km/h", 0f, 220f, "مطابق لباقي العجل بدقة", "1.2V - 3.8V AC/Pulse", 42f, 2.10f),
+    LiveSensorSpec("abs_fr", "abs", "220102", "Front Right Wheel Speed", "حساس عجلة أمامي يمين", "km/h", 0f, 220f, "مطابق لباقي العجل بدقة", "1.2V - 3.8V AC/Pulse", 42f, 2.08f),
+    LiveSensorSpec("abs_rl", "abs", "220103", "Rear Left Wheel Speed", "حساس عجلة خلفي شمال", "km/h", 0f, 220f, "مطابق لباقي العجل بدقة", "1.2V - 3.8V AC/Pulse", 41f, 2.02f),
+    LiveSensorSpec("abs_rr", "abs", "220104", "Rear Right Wheel Speed", "حساس عجلة خلفي يمين", "km/h", 0f, 220f, "مطابق لباقي العجل بدقة", "1.2V - 3.8V AC/Pulse", 42f, 2.09f),
+
+    // Airbag / SRS
+    LiveSensorSpec("srs_volt", "airbag", "220201", "SRS Firing Voltage", "جهد دائرة الإيرباج", "V", 0f, 18f, "12.0V - 14.4V مستقر", "12.0V - 14.4V بدون هبوط", 13.6f, 13.6f),
+    LiveSensorSpec("srs_ohm", "airbag", "220202", "Driver Airbag Resistance", "مقاومة إيرباج السائق", "Ohm", 0f, 10f, "1.8 - 3.5 Ohm (سليم)", "0.2V - 1.5V فحص دائرة", 2.4f, 0.85f),
+
+    // Body Control Module (BCM)
+    LiveSensorSpec("bcm_v", "bcm", "0142", "Control Module Voltage", "فولت البطارية / الكنترول", "V", 8f, 16.5f, "13.5V - 14.5V والموتور داير", "12.4V - 12.7V والموتور مطفي", 13.9f, 13.9f),
+    LiveSensorSpec("bcm_amb", "bcm", "0146", "Ambient Air Temperature", "حساس الجو الخارجي", "°C", -20f, 65f, "مطابق لدرجة حرارة الجو", "1.0V - 4.0V حسب الحرارة", 26f, 2.35f)
+)

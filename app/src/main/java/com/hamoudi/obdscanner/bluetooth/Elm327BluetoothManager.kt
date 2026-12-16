@@ -163,3 +163,9 @@ class Elm327BluetoothManager(private val context: Context) {
         return codes.toList()
     }
 }
+suspend fun readLiveSensorRaw(headerHex: String, pidCommand: String): String =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!isConnected()) return@withContext ""
+        sendCommand("ATSH$headerHex", waitMs = 200)
+        sendCommand(pidCommand, waitMs = 400)
+    }

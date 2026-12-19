@@ -461,6 +461,11 @@ fun ScannerScreen(
                                         if (statusBanner.isNotBlank()) {
                                             Text(statusBanner, color = Color(0xFFE5E7EB))
                                         }
+                                                                               Text(
+                                            text = btManager.debugText(),
+                                            color = Color(0xFF9CA3AF),
+                                            fontSize = 10.sp
+                                        ) 
                                     }
                                 }
                                 else -> {

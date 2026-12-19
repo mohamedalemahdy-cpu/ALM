@@ -26,16 +26,32 @@ class Elm327BluetoothManager(private val context: Context) {
     private val cmdMutex = Mutex()
     private var currentHeader: String = ""
     private var canProtocol: Boolean = true
-    private val logLines = mutableListOf<String>()
+
+    @Volatile private var phase: Boolean = true
+    @Volatile private var linkBroken: Boolean = false
+    private val connLog = mutableListOf<String>()
+    private val cmdLog = mutableListOf<String>()
+
+    private fun clog(line: String) {
+        synchronized(connLog) { if (connLog.size < 18) connLog.add(line) }
+    }
 
     private fun log(line: String) {
-        synchronized(logLines) {
-            logLines.add(line)
-            while (logLines.size > 14) logLines.removeAt(0)
+        synchronized(cmdLog) {
+            cmdLog.add(line)
+            while (cmdLog.size > 8) cmdLog.removeAt(0)
         }
     }
 
-    fun debugText(): String = synchronized(logLines) { logLines.joinToString("\n") }
+    private fun logExchange(line: String) {
+        if (phase) clog(line) else log(line)
+    }
+
+    fun debugText(): String {
+        val a = synchronized(connLog) { connLog.joinToString("\n") }
+        val b = synchronized(cmdLog) { cmdLog.joinToString("\n") }
+        return a + "\n------\n" + b
+    }
 
     fun getBluetoothAdapter(): BluetoothAdapter? {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -53,41 +69,65 @@ class Elm327BluetoothManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun openSocket(device: BluetoothDevice): BluetoothSocket {
-        var first: BluetoothSocket? = null
-        try {
-            val s = device.createRfcommSocketToServiceRecord(sppUuid)
-            first = s
+    private fun tryConnect(label: String, create: () -> BluetoothSocket): BluetoothSocket? {
+        var s: BluetoothSocket? = null
+        return try {
+            s = create()
             s.connect()
-            return s
-        } catch (e: IOException) {
-            try { first?.close() } catch (_: Exception) {}
-            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            val s2 = m.invoke(device, 1) as BluetoothSocket
-            s2.connect()
-            return s2
+            clog("socket $label: OK")
+            s
+        } catch (e: Exception) {
+            try { s?.close() } catch (_: Exception) {}
+            clog("socket $label: ${e.javaClass.simpleName} ${e.message}")
+            null
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openSocket(device: BluetoothDevice): BluetoothSocket? {
+        return tryConnect("secure") { device.createRfcommSocketToServiceRecord(sppUuid) }
+            ?: tryConnect("insecure") { device.createInsecureRfcommSocketToServiceRecord(sppUuid) }
+            ?: tryConnect("channel1") {
+                val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                m.invoke(device, 1) as BluetoothSocket
+            }
     }
 
     @SuppressLint("MissingPermission")
     suspend fun connectToDevice(device: BluetoothDevice): Boolean = withContext(Dispatchers.IO) {
         disconnect()
+        synchronized(connLog) { connLog.clear() }
+        synchronized(cmdLog) { cmdLog.clear() }
+        phase = true
+        linkBroken = false
         try {
             val adapter = getBluetoothAdapter() ?: return@withContext false
             adapter.cancelDiscovery()
+            clog("paired: " + getPairedDevices().joinToString { it.name ?: "?" })
+            clog("device: ${device.name} ${device.address}")
             val rfcomm = openSocket(device)
+            if (rfcomm == null) {
+                disconnect()
+                return@withContext false
+            }
             socket = rfcomm
             input = rfcomm.inputStream
             output = rfcomm.outputStream
             currentHeader = ""
-            sendCommand("ATZ", timeoutMs = 4000)
+            delay(600)
+            val z = sendCommand("ATZ", timeoutMs = 4000)
+            if (z.isBlank()) {
+                clog("no reply to ATZ")
+                disconnect()
+                return@withContext false
+            }
             sendCommand("ATE0")
             sendCommand("ATL0")
             sendCommand("ATH0")
             sendCommand("ATS1")
             true
         } catch (e: Exception) {
-            log("connect error: ${e.javaClass.simpleName}")
+            clog("connect error: ${e.javaClass.simpleName} ${e.message}")
             disconnect()
             false
         }
@@ -118,6 +158,7 @@ class Elm327BluetoothManager(private val context: Context) {
     }
 
     suspend fun readVinFromEcu(): String = withContext(Dispatchers.IO) {
+        phase = false
         if (!isConnected()) return@withContext ""
         selectHeader("7E0")
         val raw = sendCommand("0902", timeoutMs = 6000)
@@ -136,6 +177,7 @@ class Elm327BluetoothManager(private val context: Context) {
     }
 
     suspend fun scanDtcsForHeader(headerHex: String): List<String> = withContext(Dispatchers.IO) {
+        phase = false
         if (!isConnected()) return@withContext emptyList()
         selectHeader(headerHex)
         val raw03 = sendCommand("03", timeoutMs = 6000)
@@ -144,6 +186,7 @@ class Elm327BluetoothManager(private val context: Context) {
     }
 
     suspend fun clearDtcsForHeader(headerHex: String): Boolean = withContext(Dispatchers.IO) {
+        phase = false
         if (!isConnected()) return@withContext false
         selectHeader(headerHex)
         val resp = sendCommand("04", timeoutMs = 6000)
@@ -152,6 +195,7 @@ class Elm327BluetoothManager(private val context: Context) {
 
     suspend fun readLiveSensorRaw(headerHex: String, pidCommand: String): String =
         withContext(Dispatchers.IO) {
+            phase = false
             if (!isConnected()) return@withContext ""
             selectHeader(headerHex)
             sendCommand(pidCommand, timeoutMs = 2500)
@@ -182,18 +226,20 @@ class Elm327BluetoothManager(private val context: Context) {
                         }
                     }
                     val result = sb.toString().replace(">", "").trim()
-                    log("> $cmd\n< " + result.replace("\r", " ").replace("\n", " "))
+                    logExchange("$cmd -> " + result.replace("\r", " ").replace("\n", " "))
                     result
                 } catch (e: IOException) {
-                    log("> $cmd\n< ERROR ${e.javaClass.simpleName}")
+                    linkBroken = true
+                    logExchange("$cmd -> ERR ${e.message}")
                     ""
                 }
             }
         }
 
-    fun isConnected(): Boolean = socket?.isConnected == true
+    fun isConnected(): Boolean = socket?.isConnected == true && !linkBroken
 
     fun disconnect() {
+        if (socket != null) clog("disconnect() called")
         try {
             input?.close()
             output?.close()
